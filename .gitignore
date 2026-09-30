@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# build output
+.next/
+dist/
+build/
+out/
+
+# turborepo
+.turbo/
+
+# testing / typescript
+coverage/
+*.tsbuildinfo
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# misc
+.DS_Store
+*.log
