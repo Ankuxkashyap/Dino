@@ -1,10 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { v4 as uuid } from "uuid";
-import type {
-  ChatMessage,
-  ProposedEdit,
-  SendMessageResponse,
-} from "@ai-agent/shared-types";
+import type { ChatMessage, ProposedEdit, SendMessageResponse } from "@ai-agent/shared-types";
 import { DeepSeekService } from "../llm/deepseek.service";
 import { ToolsService } from "../tools/tools.service";
 
@@ -46,9 +42,7 @@ export class ChatService {
 
   private getSession(sessionId: string): DeepSeekMessage[] {
     if (!this.sessions.has(sessionId)) {
-      this.sessions.set(sessionId, [
-        { role: "system", content: SYSTEM_PROMPT },
-      ]);
+      this.sessions.set(sessionId, [{ role: "system", content: SYSTEM_PROMPT }]);
     }
     return this.sessions.get(sessionId)!;
   }
@@ -76,18 +70,12 @@ export class ChatService {
         seenCalls.add(callSignature);
 
         if (call.function.name === "read_file") {
-          output = await Promise.resolve(
-            this.tools.readFile(workspaceId, args),
-          );
+          output = await Promise.resolve(this.tools.readFile(workspaceId, args));
         } else if (call.function.name === "list_directory") {
-          const entries = await Promise.resolve(
-            this.tools.listDirectory(workspaceId, args),
-          );
+          const entries = await Promise.resolve(this.tools.listDirectory(workspaceId, args));
           output = entries.join("\n");
         } else if (call.function.name === "propose_edit") {
-          const edit = await Promise.resolve(
-            this.tools.proposeEdit(workspaceId, args),
-          );
+          const edit = await Promise.resolve(this.tools.proposeEdit(workspaceId, args));
           proposedEdits.push(edit);
           output = `Edit staged with id ${edit.id}, waiting for user approval.`;
         } else {
@@ -126,16 +114,13 @@ export class ChatService {
 
       const t0 = Date.now();
       const completion = await this.deepSeek.chat(history);
-      console.log(
-        "Raw DeepSeek response:",
-        JSON.stringify(completion, null, 2),
-      );
+      console.log("Raw DeepSeek response:", JSON.stringify(completion, null, 2));
       const choice = completion.choices[0];
       const llmMs = Date.now() - t0;
 
       const message = choice.message;
 
-      const toolNames = message.tool_calls?.map((c: any) => c.function.name);
+      const toolNames = message.tool_calls?.map((call: ToolCall) => call.function.name);
       console.log(
         `[turn ${turn}] LLM call: ${llmMs}ms | history: ${JSON.stringify(history).length} chars | calls: ${toolNames ?? "final answer"}`,
       );
@@ -165,9 +150,7 @@ export class ChatService {
       // a single model turn.
       const t1 = Date.now();
       const results = await Promise.all(
-        toolCalls.map((call) =>
-          this.runTool(workspaceId, call, seenCalls, proposedEdits),
-        ),
+        toolCalls.map((call) => this.runTool(workspaceId, call, seenCalls, proposedEdits)),
       );
       console.log(`[turn ${turn}] tool calls took ${Date.now() - t1}ms`);
 

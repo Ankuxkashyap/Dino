@@ -10,7 +10,6 @@ import {
   LayoutTemplate,
   MessageCircle,
   Palette,
-  Sparkles,
   WandSparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -90,30 +89,18 @@ const features = [
 
 function FeatureSection() {
   return (
-    <section
-      id="how-it-works"
-      className="bg-[#FAFAF7] px-5 py-24 text-[#121417] sm:px-8"
-    >
+    <section id="how-it-works" className="bg-[#FAFAF7] px-5 py-24 text-[#121417] sm:px-8">
       <div className="mx-auto max-w-3xl">
         <h2 className="max-w-lg font-mono text-3xl leading-tight sm:text-4xl">
           You don&apos;t need to switch contexts to change your project.
         </h2>
         <div className="mt-14 border-t border-[#E4E2DB]">
           {features.map(({ icon: Icon, title, text }) => (
-            <article
-              key={title}
-              className="flex gap-6 border-b border-[#E4E2DB] py-8"
-            >
-              <Icon
-                className="mt-1 shrink-0 text-[#121417]"
-                size={20}
-                strokeWidth={1.5}
-              />
+            <article key={title} className="flex gap-6 border-b border-[#E4E2DB] py-8">
+              <Icon className="mt-1 shrink-0 text-[#121417]" size={20} strokeWidth={1.5} />
               <div>
                 <h3 className="font-mono text-base">{title}</h3>
-                <p className="mt-2 max-w-sm text-[15px] leading-7 text-[#6E7278]">
-                  {text}
-                </p>
+                <p className="mt-2 max-w-sm text-[15px] leading-7 text-[#6E7278]">{text}</p>
               </div>
             </article>
           ))}
@@ -146,50 +133,37 @@ export default function Page() {
         <div className="relative z-10 mx-auto max-w-4xl text-center mt-30">
           <div className="mx-auto max-w-2xl rounded-2xl bg-transparent px-8 py-10 sm:px-12">
             <div className="mb-6 inline-flex items-center gap-2 rounded-md border border-[#E4E2DB] bg-white px-4 py-2 font-mono text-sm text-[#6E7278]">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: ACCENT }}
-              />
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ACCENT }} />
               local ai development harness
             </div>
-            <h1 className="font-mono text-6xl tracking-tight sm:text-8xl">
-              Dion
-            </h1>
+            <h1 className="font-mono text-6xl tracking-tight sm:text-8xl">Dion</h1>
             <p className="mx-auto mt-7 max-w-2xl text-lg leading-8 text-black/80 sm:text-xl">
               Connect your local project to your favorite LLM.
-              <br className="hidden sm:block" /> Describe the change, and watch
-              it happen in your workspace.
+              <br className="hidden sm:block" /> Describe the change, and watch it happen in your
+              workspace.
             </p>
           </div>
           <PromptBox />
         </div>
       </section>
 
-      <section
-        id="showcase"
-        className="bg-[#FAFAF7] px-5 py-10 text-center text-[#121417] sm:px-8"
-      >
+      <section id="showcase" className="bg-[#FAFAF7] px-5 py-10 text-center text-[#121417] sm:px-8">
         <h2 className="mx-auto mt-4 max-w-3xl font-mono text-4xl leading-tight sm:text-5xl">
           Your local AI copilot.
         </h2>
         <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-[#6E7278]">
-          Connect your workspace, choose your LLM provider, and let the AI make
-          changes based on your prompts — all without leaving your IDE.
+          Connect your workspace, choose your LLM provider, and let the AI make changes based on
+          your prompts — all without leaving your IDE.
         </p>
       </section>
 
       <FeatureSection />
 
-      <section
-        id="pricing"
-        className="bg-[#121417] px-5 py-24 text-center text-white sm:px-8"
-      >
-        <h2 className="font-mono text-4xl sm:text-5xl">
-          Start with your local setup.
-        </h2>
+      <section id="pricing" className="bg-[#121417] px-5 py-24 text-center text-white sm:px-8">
+        <h2 className="font-mono text-4xl sm:text-5xl">Start with your local setup.</h2>
         <p className="mx-auto mt-5 max-w-md leading-7 text-white/60">
-          No cloud dependencies. No complex configuration. Just connect your
-          project and start prompting.
+          No cloud dependencies. No complex configuration. Just connect your project and start
+          prompting.
         </p>
         <Button
           asChild

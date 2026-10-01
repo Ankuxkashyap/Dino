@@ -7,10 +7,7 @@ export interface WorkspaceConfig {
   name: string;
 }
 
-export type ToolName =
-  | "read_file"
-  | "list_directory"
-  | "propose_edit";
+export type ToolName = "read_file" | "list_directory" | "propose_edit";
 
 export interface ReadFileArgs {
   path: string; // relative to workspace root

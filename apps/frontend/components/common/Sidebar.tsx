@@ -28,8 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { registerWorkspace } from "@/lib/apis/api";
-import { WorkspaceConfig } from "@ai-agent/shared-types";
+import { useChatStore } from "@/stores/store";
 
 const sessions = [
   "SaaS landing page",
@@ -43,8 +42,9 @@ export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const [query, setQuery] = useState<string>("");
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [pathInput, setPathInput] = useState<string>("");
-  const [workspace, setWorkspace] = useState<WorkspaceConfig | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const createWorkspace = useChatStore((state) => state.createWorkspace);
+  const workspaceLoading = useChatStore((state) => state.workspaceLoading);
+  const workspaceError = useChatStore((state) => state.workspaceError);
 
   const filteredSessions = sessions.filter((session) =>
     session.toLowerCase().includes(query.toLowerCase()),
@@ -56,15 +56,8 @@ export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
   };
 
   const handleCreateWorkspace = async () => {
-    console.log("Creating workspace at path:", pathInput);
-    try {
-      setError(null);
-      const name = getBaseName(pathInput);
-      const ws = await registerWorkspace(pathInput, name);
-      setWorkspace(ws);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
+    await createWorkspace(pathInput.trim(), getBaseName(pathInput.trim()));
+    if (!useChatStore.getState().workspaceError) {
       setDialogOpen(false);
       setPathInput("");
     }
@@ -84,8 +77,7 @@ export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
             <span className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Sparkles className="size-4" />
             </span>{" "}
-            make.design{" "}
-            <ChevronDown className="size-4" data-icon="inline-end" />
+            make.design <ChevronDown className="size-4" data-icon="inline-end" />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Workspace settings">
             <Settings2 className="size-4" />
@@ -173,9 +165,7 @@ export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
                   </Button>
                 ))
               ) : (
-                <p className="px-2 py-3 text-xs text-muted-foreground">
-                  No sessions found
-                </p>
+                <p className="px-2 py-3 text-xs text-muted-foreground">No sessions found</p>
               )}
             </div>
           </div>
@@ -214,11 +204,21 @@ export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
               />
             </div>
           </div>
+          {workspaceError && (
+            <p role="alert" className="text-sm text-destructive">
+              {workspaceError}
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleCreateWorkspace}>Next</Button>
+            <Button
+              onClick={handleCreateWorkspace}
+              disabled={!pathInput.trim() || workspaceLoading}
+            >
+              {workspaceLoading ? "Connecting..." : "Next"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

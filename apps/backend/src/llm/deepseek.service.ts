@@ -75,9 +75,7 @@ export class DeepSeekService {
 
   async chat(messages: DeepSeekMessage[]) {
     if (!this.apiKey) {
-      throw new Error(
-        "OPENROUTER_API_KEY is not set. Add it to your .env file.",
-      );
+      throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
     }
 
     const response = await fetch(`${this.baseUrl}/chat/completions`, {

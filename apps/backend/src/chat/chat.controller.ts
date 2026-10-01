@@ -8,10 +8,6 @@ export class ChatController {
 
   @Post("send")
   send(@Body() body: SendMessageRequest) {
-    return this.chatService.sendMessage(
-      body.workspaceId,
-      body.sessionId,
-      body.message,
-    );
+    return this.chatService.sendMessage(body.workspaceId, body.sessionId, body.message);
   }
 }

@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  BadRequestException,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { existsSync, statSync } from "fs";
 import { resolve, win32, posix, sep, relative } from "path";
 import { v4 as uuid } from "uuid";
@@ -65,13 +61,10 @@ export class WorkspaceService {
     const target = resolve(workspace.rootPath, relativePath);
 
     const rel = relative(workspace.rootPath, target);
-    const escapesRoot =
-      rel === ".." || rel.startsWith(`..${sep}`) || resolve(rel) === rel;
+    const escapesRoot = rel === ".." || rel.startsWith(`..${sep}`) || resolve(rel) === rel;
 
     if (escapesRoot) {
-      throw new BadRequestException(
-        `Path escapes workspace boundary: ${relativePath}`,
-      );
+      throw new BadRequestException(`Path escapes workspace boundary: ${relativePath}`);
     }
     return target;
   }

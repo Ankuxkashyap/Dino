@@ -8,10 +8,7 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:4000";
 
-export async function registerWorkspace(
-  rootPath: string,
-  name: string,
-): Promise<WorkspaceConfig> {
+export async function registerWorkspace(rootPath: string, name: string): Promise<WorkspaceConfig> {
   const res = await fetch(`${API_BASE}/workspaces`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -20,9 +17,23 @@ export async function registerWorkspace(
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
-export async function sendMessage(
-  request: SendMessageRequest,
-): Promise<SendMessageResponse> {
+
+export async function listWorkspaces(): Promise<WorkspaceConfig[]> {
+  const res = await fetch(`${API_BASE}/workspaces`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function listWorkspaceFiles(workspaceId: string, path = ""): Promise<string[]> {
+  const res = await fetch(`${API_BASE}/tools/list-directory`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workspaceId, path }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+export async function sendMessage(request: SendMessageRequest): Promise<SendMessageResponse> {
   const res = await fetch(`${API_BASE}/chat/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -32,9 +43,7 @@ export async function sendMessage(
   return res.json();
 }
 
-export async function applyEdit(
-  request: ApplyEditRequest,
-): Promise<ApplyEditResponse> {
+export async function applyEdit(request: ApplyEditRequest): Promise<ApplyEditResponse> {
   const res = await fetch(`${API_BASE}/edits/apply`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

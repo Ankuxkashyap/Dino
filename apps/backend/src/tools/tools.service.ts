@@ -17,18 +17,12 @@ export class ToolsService {
   constructor(private readonly workspaceService: WorkspaceService) {}
 
   readFile(workspaceId: string, args: ReadFileArgs): string {
-    const absolutePath = this.workspaceService.resolveSafePath(
-      workspaceId,
-      args.path,
-    );
+    const absolutePath = this.workspaceService.resolveSafePath(workspaceId, args.path);
     return readFileSync(absolutePath, "utf-8");
   }
 
   listDirectory(workspaceId: string, args: ListDirectoryArgs): string[] {
-    const absolutePath = this.workspaceService.resolveSafePath(
-      workspaceId,
-      args.path || "",
-    );
+    const absolutePath = this.workspaceService.resolveSafePath(workspaceId, args.path || "");
     return readdirSync(absolutePath).map((entry) => {
       const isDir = statSync(`${absolutePath}/${entry}`).isDirectory();
       return isDir ? `${entry}/` : entry;
@@ -67,10 +61,7 @@ export class ToolsService {
       throw new Error(`No pending edit with id ${editId}`);
     }
 
-    const absolutePath = this.workspaceService.resolveSafePath(
-      workspaceId,
-      edit.path,
-    );
+    const absolutePath = this.workspaceService.resolveSafePath(workspaceId, edit.path);
     writeFileSync(absolutePath, edit.newContent, "utf-8");
 
     edit.status = "accepted";

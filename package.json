@@ -4,11 +4,20 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint"
+    "lint": "turbo run lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-module-utils": "2.14.0",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.9",
     "turbo": "^2.1.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "typescript-eslint": "^8.71.0"
   },
   "packageManager": "pnpm@9.6.0",
   "engines": {

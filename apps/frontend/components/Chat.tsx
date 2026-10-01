@@ -24,6 +24,8 @@ import { Badge } from "./ui/badge";
 import Sidebar from "./common/Sidebar";
 import { useSocket } from "@/hooks/socket";
 import { useChatStore } from "@/stores/store"; // adjust path
+import type { ChatProgressEvent } from "@/stores/store";
+import type { SendMessageResponse } from "@ai-agent/shared-types";
 
 const ACCENT = "#2F6F5E";
 
@@ -47,9 +49,9 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
     if (!sessionId) setSessionId(activeSessionId);
     socket.emit("join", { sessionId: activeSessionId });
 
-    const onProgress = (e: any) => handleProgress(e);
-    const onFinal = (r: any) => handleFinal(r);
-    const onError = (e: any) => handleSocketError(e.message);
+    const onProgress = (event: ChatProgressEvent) => handleProgress(event);
+    const onFinal = (result: SendMessageResponse) => handleFinal(result);
+    const onError = (event: { message: string }) => handleSocketError(event.message);
 
     socket.on("progress", onProgress);
     socket.on("final", onFinal);
@@ -61,17 +63,10 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
       socket.off("error", onError);
       // no socket.disconnect() here — connection persists across navigation
     };
-  }, [
-    handleFinal,
-    handleProgress,
-    handleSocketError,
-    sessionId,
-    setSessionId,
-    socket,
-  ]);
+  }, [handleFinal, handleProgress, handleSocketError, sessionId, setSessionId, socket]);
 
   const submit = () => {
-    if (!prompt.trim() || !sessionId) return;
+    if (!prompt.trim() || !sessionId || !workspaceId) return;
     socket.emit("message", { workspaceId, sessionId, message: prompt });
     setPrompt("");
   };
@@ -119,9 +114,7 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
           {messages.map((message, index) => (
             <div
               key={message.id ?? index}
-              className={
-                message.role === "user" ? "flex justify-end" : "flex gap-3"
-              }
+              className={message.role === "user" ? "flex justify-end" : "flex gap-3"}
             >
               {message.role === "assistant" && (
                 <div
@@ -153,8 +146,7 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
               </div>
               <div className="max-w-[85%] font-mono text-sm leading-7 text-muted-foreground">
                 {progress.status === "thinking" && "Thinking..."}
-                {progress.status === "tool_call" &&
-                  `Calling ${progress.detail}...`}
+                {progress.status === "tool_call" && `Calling ${progress.detail}...`}
                 {progress.status === "final_answer" && "Wrapping up..."}
               </div>
             </div>
@@ -165,21 +157,19 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
               <Zap size={14} style={{ color: ACCENT }} /> Suggested next steps
             </div>
             <div className="flex flex-wrap gap-2">
-              {[
-                "Make it more minimal",
-                "Add social proof",
-                "Explore a darker direction",
-              ].map((item) => (
-                <Button
-                  key={item}
-                  variant="outline"
-                  size="sm"
-                  className="rounded-md"
-                  onClick={() => setPrompt(item)}
-                >
-                  {item}
-                </Button>
-              ))}
+              {["Make it more minimal", "Add social proof", "Explore a darker direction"].map(
+                (item) => (
+                  <Button
+                    key={item}
+                    variant="outline"
+                    size="sm"
+                    className="rounded-md"
+                    onClick={() => setPrompt(item)}
+                  >
+                    {item}
+                  </Button>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -211,17 +201,14 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
               <Button variant="ghost" size="icon-sm" aria-label="Add image">
                 <ImageIcon />
               </Button>
-              <Badge
-                variant="outline"
-                className="ml-1 hidden gap-1 font-mono sm:flex"
-              >
+              <Badge variant="outline" className="ml-1 hidden gap-1 font-mono sm:flex">
                 <Bot size={12} /> Creative mode
               </Badge>
             </div>
             <Button
               size="icon"
               onClick={submit}
-              disabled={isSending}
+              disabled={isSending || !workspaceId}
               aria-label="Send message"
               className="rounded-md"
             >
