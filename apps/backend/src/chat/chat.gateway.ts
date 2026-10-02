@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import {
   ConnectedSocket,
   MessageBody,
@@ -19,6 +20,7 @@ export class ChatGateway implements OnGatewayDisconnect {
 
   // client.id -> sessionId, so we know which room to clean up on disconnect
   private clientSessions = new Map<string, string>();
+  private readonly logger = new Logger(ChatGateway.name);
 
   constructor(private readonly chatService: ChatService) {}
 
@@ -51,11 +53,11 @@ export class ChatGateway implements OnGatewayDisconnect {
   }
 
   handleConnection(client: Socket) {
-    console.log("Client connected:", client.id);
+    this.logger.log(`Client connected: ${client.id}`);
   }
 
   handleDisconnect(client: Socket) {
-    console.log("Client disconnected:", client.id);
+    this.logger.log(`Client disconnected: ${client.id}`);
     this.clientSessions.delete(client.id);
   }
 }

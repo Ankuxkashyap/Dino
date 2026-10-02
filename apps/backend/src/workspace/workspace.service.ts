@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Injectable, BadRequestException, NotFoundException, Logger } from "@nestjs/common";
 import { existsSync, statSync } from "fs";
 import { resolve, win32, posix, sep, relative } from "path";
 import { v4 as uuid } from "uuid";
@@ -7,6 +7,7 @@ import type { WorkspaceConfig } from "@ai-agent/shared-types";
 @Injectable()
 export class WorkspaceService {
   private workspaces = new Map<string, WorkspaceConfig>();
+  private readonly logger = new Logger(WorkspaceService.name);
 
   private resolveCrossPlatform(rawPath: string): string {
     const trimmed = rawPath.trim();
@@ -22,10 +23,8 @@ export class WorkspaceService {
   }
 
   register(rootPath: string, name: string): WorkspaceConfig {
-    console.log("RAW rootPath received:", JSON.stringify(rootPath));
-
     const absolutePath = this.resolveCrossPlatform(rootPath);
-    console.log(`Registering workspace at: ${absolutePath} with name: ${name}`);
+    this.logger.log(`Registering workspace: ${name} (${absolutePath})`);
 
     if (!existsSync(absolutePath)) {
       throw new BadRequestException(`Path does not exist: ${absolutePath}`);
@@ -40,7 +39,7 @@ export class WorkspaceService {
       name,
     };
     this.workspaces.set(workspace.id, workspace);
-    console.log(`Workspace registered: ${workspace.id}`);
+    this.logger.log(`Workspace registered: ${workspace.id}`);
     return workspace;
   }
 

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { v4 as uuid } from "uuid";
 import type { ChatMessage, ProposedEdit, SendMessageResponse } from "@ai-agent/shared-types";
 import { DeepSeekService } from "../llm/deepseek.service";
@@ -34,6 +34,7 @@ const WARN_TURN = 6;
 export class ChatService {
   // Session id -> conversation history. In-memory for this starter.
   private sessions = new Map<string, DeepSeekMessage[]>();
+  private readonly logger = new Logger(ChatService.name);
 
   constructor(
     private readonly deepSeek: DeepSeekService,
@@ -114,14 +115,13 @@ export class ChatService {
 
       const t0 = Date.now();
       const completion = await this.deepSeek.chat(history);
-      console.log("Raw DeepSeek response:", JSON.stringify(completion, null, 2));
       const choice = completion.choices[0];
       const llmMs = Date.now() - t0;
 
       const message = choice.message;
 
       const toolNames = message.tool_calls?.map((call: ToolCall) => call.function.name);
-      console.log(
+      this.logger.log(
         `[turn ${turn}] LLM call: ${llmMs}ms | history: ${JSON.stringify(history).length} chars | calls: ${toolNames ?? "final answer"}`,
       );
 
@@ -152,7 +152,7 @@ export class ChatService {
       const results = await Promise.all(
         toolCalls.map((call) => this.runTool(workspaceId, call, seenCalls, proposedEdits)),
       );
-      console.log(`[turn ${turn}] tool calls took ${Date.now() - t1}ms`);
+      this.logger.log(`[turn ${turn}] tool calls took ${Date.now() - t1}ms`);
 
       for (const result of results) {
         history.push({ role: "tool", ...result });

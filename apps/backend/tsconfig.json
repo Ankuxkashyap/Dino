@@ -5,7 +5,7 @@
     "declaration": true,
     "rootDir": "./src",
     "outDir": "./dist",
-    "baseUrl": "./src",
+    // "baseUrl": "./src",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "strict": true,

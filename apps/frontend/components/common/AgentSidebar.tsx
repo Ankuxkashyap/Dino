@@ -56,8 +56,8 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
     };
   }, [workspace?.id]);
   const filesLoading = Boolean(workspace && fileState?.workspaceId !== workspace.id);
-  const filesError = fileState?.workspaceId === workspace?.id ? fileState.error : null;
-  const files = fileState?.workspaceId === workspace?.id ? (fileState.entries ?? []) : [];
+  const filesError = fileState?.workspaceId === workspace?.id ? fileState?.error : null;
+  const files = fileState?.workspaceId === workspace?.id ? (fileState?.entries ?? []) : [];
 
   const connectWorkspace = async () => {
     const path = pathInput.trim();
