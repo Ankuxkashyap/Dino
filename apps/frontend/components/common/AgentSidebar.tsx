@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, FileCode2, Folder, FolderOpen, Plus, Search, X } from "lucide-react";
+import { Bot, FileCode2, Folder, FolderOpen, LogOut, Plus, Search, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -14,9 +15,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useChatStore } from "@/stores/store";
-import { listWorkspaceFiles } from "@/lib/apis/api";
+import { listWorkspaceFiles, logout } from "@/lib/apis/api";
 
 export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pathInput, setPathInput] = useState("");
@@ -36,6 +38,16 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
   const workspaceLoading = useChatStore((state) => state.workspaceLoading);
   const workspaceError = useChatStore((state) => state.workspaceError);
   const activeSessionId = useChatStore((state) => state.sessionId);
+
+  const signOut = async () => {
+    try {
+      await logout();
+      useChatStore.getState().reset();
+      router.replace("/login");
+    } catch (error) {
+      console.error("Could not sign out", error);
+    }
+  };
 
   useEffect(() => {
     void loadWorkspaces();
@@ -228,6 +240,14 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
           >
             <Plus size={14} />
             <span className="flex-1 text-left">Connect a workspace</span>
+          </Button>
+          <Button
+            variant="ghost"
+            className="mt-1 h-9 w-full justify-start gap-2.5 px-2 text-xs text-[#9198a4] hover:text-white"
+            onClick={() => void signOut()}
+          >
+            <LogOut size={14} />
+            <span className="flex-1 text-left">Sign out</span>
           </Button>
         </div>
       </aside>

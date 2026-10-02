@@ -9,10 +9,15 @@ import {
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
 import { ChatService } from "./chat.service";
+import { AuthService } from "../auth/auth.service";
 
 @WebSocketGateway({
   cors: {
-    origin: ["http://localhost:3000", "http://localhost:3001"],
+    origin:
+      process.env.NODE_ENV === "production"
+        ? [process.env.FRONTEND_ORIGIN ?? "http://localhost:3000"]
+        : [process.env.FRONTEND_ORIGIN ?? "http://localhost:3000", "http://localhost:3001"],
+    credentials: true,
   },
 })
 export class ChatGateway implements OnGatewayDisconnect {
@@ -20,20 +25,28 @@ export class ChatGateway implements OnGatewayDisconnect {
 
   // client.id -> sessionId, so we know which room to clean up on disconnect
   private clientSessions = new Map<string, string>();
+  private clientUsers = new Map<string, string>();
   private readonly logger = new Logger(ChatGateway.name);
 
-  constructor(private readonly chatService: ChatService) {}
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly authService: AuthService,
+  ) {}
 
   @SubscribeMessage("join")
   async handleJoin(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { sessionId: string },
   ) {
-    if (!(await this.chatService.hasSession(payload.sessionId))) return { status: "not_found" };
+    const user = await this.authService.getUserFromCookie(client.request.headers.cookie);
+    if (!user) return { status: "unauthorized" };
+    if (!(await this.chatService.hasSession(payload.sessionId, user.id)))
+      return { status: "not_found" };
     const previous = this.clientSessions.get(client.id);
     if (previous) await client.leave(previous);
     await client.join(payload.sessionId);
     this.clientSessions.set(client.id, payload.sessionId);
+    this.clientUsers.set(client.id, user.id);
     return { status: "joined", sessionId: payload.sessionId };
   }
 
@@ -44,7 +57,14 @@ export class ChatGateway implements OnGatewayDisconnect {
     payload: { workspaceId: string; sessionId: string; message: string },
   ) {
     const { workspaceId, sessionId, message } = payload;
-    if (this.clientSessions.get(client.id) !== sessionId) {
+    const ownerId = this.clientUsers.get(client.id);
+    const user = await this.authService.getUserFromCookie(client.request.headers.cookie);
+    if (
+      !ownerId ||
+      !user ||
+      user.id !== ownerId ||
+      this.clientSessions.get(client.id) !== sessionId
+    ) {
       client.emit("error", { message: "Join this chat session before sending a message." });
       return;
     }
@@ -53,8 +73,12 @@ export class ChatGateway implements OnGatewayDisconnect {
     client.emit("ack", { status: "processing" });
 
     try {
-      const result = await this.chatService.sendMessage(workspaceId, sessionId, message, (event) =>
-        this.server.to(sessionId).emit("progress", event),
+      const result = await this.chatService.sendMessage(
+        workspaceId,
+        sessionId,
+        message,
+        ownerId,
+        (event) => this.server.to(sessionId).emit("progress", event),
       );
       this.server.to(sessionId).emit("final", result);
     } catch (err) {
@@ -69,5 +93,6 @@ export class ChatGateway implements OnGatewayDisconnect {
   handleDisconnect(client: Socket) {
     this.logger.log(`Client disconnected: ${client.id}`);
     this.clientSessions.delete(client.id);
+    this.clientUsers.delete(client.id);
   }
 }

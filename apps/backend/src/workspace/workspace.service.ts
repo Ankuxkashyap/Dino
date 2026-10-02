@@ -29,7 +29,7 @@ export class WorkspaceService {
     );
   }
 
-  async register(rootPath: string, name: string): Promise<WorkspaceConfig> {
+  async register(ownerId: string, rootPath: string, name: string): Promise<WorkspaceConfig> {
     const absolutePath = this.resolveCrossPlatform(rootPath);
     this.logger.log(`Registering workspace: ${name} (${absolutePath})`);
 
@@ -46,30 +46,44 @@ export class WorkspaceService {
       name,
     };
     const existing = await this.prisma.workspace.findUnique({ where: { rootPath: absolutePath } });
-    if (existing) return existing;
+    if (existing) {
+      if (existing.ownerId !== ownerId)
+        throw new ConflictException("This project folder is already connected to another account.");
+      return existing;
+    }
     try {
-      await this.prisma.workspace.create({ data: workspace });
+      await this.prisma.workspace.create({ data: { ...workspace, ownerId } });
     } catch {
       // A concurrent registration of the same path can win after the lookup.
       const raced = await this.prisma.workspace.findUnique({ where: { rootPath: absolutePath } });
-      if (raced) return raced;
+      if (raced?.ownerId === ownerId) return raced;
+      if (raced)
+        throw new ConflictException("This project folder is already connected to another account.");
       throw new ConflictException("Could not register this workspace.");
     }
     this.logger.log(`Workspace registered: ${workspace.id}`);
     return workspace;
   }
 
-  async get(id: string): Promise<WorkspaceConfig> {
-    const workspace = await this.prisma.workspace.findUnique({ where: { id } });
+  async get(id: string, ownerId: string): Promise<WorkspaceConfig> {
+    const workspace = await this.prisma.workspace.findFirst({ where: { id, ownerId } });
     if (!workspace) {
       throw new NotFoundException(`Workspace not found: ${id}`);
     }
     return workspace;
   }
 
-  async list(): Promise<WorkspaceConfig[]> {
-    const workspaces = await this.prisma.workspace.findMany();
+  async list(ownerId: string): Promise<WorkspaceConfig[]> {
+    const workspaces = await this.prisma.workspace.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: "desc" },
+    });
     return workspaces;
+  }
+
+  async assertOwned(id: string, ownerId: string): Promise<void> {
+    const count = await this.prisma.workspace.count({ where: { id, ownerId } });
+    if (!count) throw new NotFoundException(`Workspace not found: ${id}`);
   }
 
   async resolveSafePath(workspaceId: string, relativePath: string): Promise<string> {

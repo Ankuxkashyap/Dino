@@ -9,12 +9,49 @@ datasource db {
 
 model Workspace {
   id        String        @id @default(uuid()) @db.Uuid
+  ownerId   String?       @db.Uuid
   name      String
   rootPath  String        @unique
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   sessions  ChatSession[]
   edits     ProposedEdit[]
+  owner     User?         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+model User {
+  id          String         @id @default(uuid()) @db.Uuid
+  email       String
+  name        String?
+  createdAt   DateTime       @default(now())
+  identities  AuthIdentity[]
+  sessions    AuthSession[]
+  workspaces  Workspace[]
+}
+
+model AuthIdentity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  provider       String
+  providerSubject String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model ChatSession {

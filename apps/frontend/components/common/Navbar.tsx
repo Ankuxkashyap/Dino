@@ -38,7 +38,7 @@ export default function Navbar() {
           <Link className="transition-opacity hover:opacity-70" href="#pricing">
             Pricing
           </Link>
-          <Link className="transition-opacity hover:opacity-70" href="#login">
+          <Link className="transition-opacity hover:opacity-70" href="/login">
             Login
           </Link>
         </div>
@@ -47,7 +47,7 @@ export default function Navbar() {
           className="hidden rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition-transform hover:scale-105 md:inline-flex"
           variant="ghost"
         >
-          <Link href="#start">Get started</Link>
+          <Link href="/login">Get started</Link>
         </Button>
         <Button
           aria-label="Toggle menu"
@@ -64,7 +64,7 @@ export default function Navbar() {
           <Link href="#how-it-works">How it works</Link>
           <Link href="#showcase">Showcases</Link>
           <Link href="#pricing">Pricing</Link>
-          <Link href="#login">Login</Link>
+          <Link href="/login">Login</Link>
         </div>
       )}
     </header>

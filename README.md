@@ -54,38 +54,43 @@ packages/
    ```bash
    pnpm install
    ```
-2. Add your DeepSeek API key:
+2. Copy the backend environment template and set the model key:
    ```bash
    cp apps/backend/.env.example apps/backend/.env
-   # then edit apps/backend/.env and set DEEPSEEK_API_KEY
+   # then edit apps/backend/.env
    ```
 3. Start PostgreSQL, create an `ai_agent` database, and set `DATABASE_URL` in
    `apps/backend/.env`. For a local database, the example format is:
    ```env
    DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/ai_agent?schema=public"
    ```
-4. Create and apply the initial schema migration:
+4. Apply the existing schema migrations:
    ```bash
-   pnpm --filter @ai-agent/backend prisma:migrate:dev -- --name init
+   pnpm --filter @ai-agent/backend prisma:migrate:deploy
    ```
-5. Run everything:
+5. Configure Google sign-in. Create an OAuth 2.0 Web application client and add this exact authorized redirect URI:
+   ```text
+   http://localhost:4000/auth/google/callback
+   ```
+   Put its client ID and secret in `apps/backend/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_CALLBACK_URL` and `FRONTEND_ORIGIN` there if your local ports differ.
+6. Run everything:
    ```bash
    pnpm dev
    ```
-6. Open `http://localhost:3000`, paste the absolute path to a local project
-   folder, and start chatting.
+7. Open `http://localhost:3000`, sign in with Google, connect a project folder, and start chatting.
 
 Use `pnpm --filter @ai-agent/backend prisma:studio` to inspect the database.
 
-## Current scope (v1)
+## Current scope
 
 - Chat with tool-calling: `read_file`, `list_directory`, `propose_edit`
 - Diff review UI with Accept/Reject
-- Single in-memory session (no persistence yet)
+- Google sign-in with database-backed app sessions
+- Per-user workspace ownership and chat history persistence
 
 ## Not yet built (possible next steps)
 
-- Session/history persistence (swap the in-memory Maps for a real DB)
+- User-managed LLM provider keys and per-chat model selection
 - A real diff algorithm/library instead of the naive line-by-line one
 - A VS Code extension for inline diff review
 - Multi-file context search instead of relying on the model to ask for

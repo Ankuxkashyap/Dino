@@ -75,15 +75,19 @@ export class ChatService {
     };
   }
 
-  async createSession(workspaceId: string): Promise<ChatSessionSummary> {
-    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+  async createSession(workspaceId: string, ownerId: string): Promise<ChatSessionSummary> {
+    const workspace = await this.prisma.workspace.findFirst({
+      where: { id: workspaceId, ownerId },
+    });
     if (!workspace) throw new NotFoundException(`Workspace not found: ${workspaceId}`);
     const session = await this.prisma.chatSession.create({ data: { workspaceId } });
     return this.toSummary(session);
   }
 
-  async listSessions(workspaceId: string): Promise<ChatSessionSummary[]> {
-    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+  async listSessions(workspaceId: string, ownerId: string): Promise<ChatSessionSummary[]> {
+    const workspace = await this.prisma.workspace.findFirst({
+      where: { id: workspaceId, ownerId },
+    });
     if (!workspace) throw new NotFoundException(`Workspace not found: ${workspaceId}`);
     const sessions = await this.prisma.chatSession.findMany({
       where: { workspaceId },
@@ -92,9 +96,9 @@ export class ChatService {
     return sessions.map((session) => this.toSummary(session));
   }
 
-  async getSessionDetails(sessionId: string): Promise<ChatSessionDetails> {
-    const session = await this.prisma.chatSession.findUnique({
-      where: { id: sessionId },
+  async getSessionDetails(sessionId: string, ownerId: string): Promise<ChatSessionDetails> {
+    const session = await this.prisma.chatSession.findFirst({
+      where: { id: sessionId, workspace: { ownerId } },
       include: {
         messages: { orderBy: { createdAt: "asc" } },
         edits: { orderBy: { createdAt: "desc" } },
@@ -116,8 +120,11 @@ export class ChatService {
     };
   }
 
-  async hasSession(sessionId: string): Promise<boolean> {
-    return (await this.prisma.chatSession.count({ where: { id: sessionId } })) > 0;
+  async hasSession(sessionId: string, ownerId: string): Promise<boolean> {
+    return (
+      (await this.prisma.chatSession.count({ where: { id: sessionId, workspace: { ownerId } } })) >
+      0
+    );
   }
 
   /**
@@ -167,10 +174,11 @@ export class ChatService {
     workspaceId: string,
     sessionId: string,
     userMessage: string,
+    ownerId: string,
     onProgress?: (event: ChatProgressEvent) => void,
   ): Promise<SendMessageResponse> {
     const session = await this.prisma.chatSession.findFirst({
-      where: { id: sessionId, workspaceId },
+      where: { id: sessionId, workspaceId, workspace: { ownerId } },
       include: { messages: { orderBy: { createdAt: "asc" } } },
     });
     if (!session) throw new NotFoundException("Chat session not found in this workspace.");
