@@ -9,6 +9,9 @@ node_modules/
 # build output
 .next/
 dist/
+apps/backend/src/generated/prisma/
+apps/backend/prisma.config.js
+apps/backend/prisma.config.d.ts
 build/
 out/
 

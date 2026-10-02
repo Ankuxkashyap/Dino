@@ -25,8 +25,14 @@ export class ChatGateway implements OnGatewayDisconnect {
   constructor(private readonly chatService: ChatService) {}
 
   @SubscribeMessage("join")
-  handleJoin(@ConnectedSocket() client: Socket, @MessageBody() payload: { sessionId: string }) {
-    client.join(payload.sessionId);
+  async handleJoin(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { sessionId: string },
+  ) {
+    if (!(await this.chatService.hasSession(payload.sessionId))) return { status: "not_found" };
+    const previous = this.clientSessions.get(client.id);
+    if (previous) await client.leave(previous);
+    await client.join(payload.sessionId);
     this.clientSessions.set(client.id, payload.sessionId);
     return { status: "joined", sessionId: payload.sessionId };
   }
@@ -38,6 +44,10 @@ export class ChatGateway implements OnGatewayDisconnect {
     payload: { workspaceId: string; sessionId: string; message: string },
   ) {
     const { workspaceId, sessionId, message } = payload;
+    if (this.clientSessions.get(client.id) !== sessionId) {
+      client.emit("error", { message: "Join this chat session before sending a message." });
+      return;
+    }
 
     // ack immediately so the client knows the request was received
     client.emit("ack", { status: "processing" });

@@ -87,7 +87,7 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
             <span className="grid size-7 place-items-center rounded-lg bg-emerald-400 text-[#0d1712]">
               <Bot size={16} />
             </span>
-            Dion <span className="text-[10px] font-normal text-[#7f8794]">LOCAL AGENT</span>
+            Dino <span className="text-[10px] font-normal text-[#7f8794]">LOCAL AGENT</span>
           </div>
           {mobile && (
             <Button
@@ -103,7 +103,7 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
         <ScrollArea className="min-w-0 flex-1 px-3 py-4">
           <div className="flex flex-col gap-6">
             <Button
-              onClick={() => (workspace ? startNewChat() : setDialogOpen(true))}
+              onClick={() => (workspace ? void startNewChat() : setDialogOpen(true))}
               className="h-9 w-full justify-start gap-2 rounded-lg bg-[#20242c] text-[#f3f4f6] hover:bg-[#2a303a]"
               size="sm"
             >
@@ -141,7 +141,7 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
                   <Button
                     key={item.id}
                     variant="ghost"
-                    onClick={() => selectWorkspace(item)}
+                    onClick={() => void selectWorkspace(item)}
                     className={`h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-left text-[13px] ${workspace?.id === item.id ? "bg-[#20242c] text-white hover:bg-[#252a33]" : "text-[#adb3bd] hover:bg-[#1b1f26] hover:text-white"}`}
                   >
                     <Folder
@@ -217,9 +217,6 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
                   Select a workspace to start a chat.
                 </p>
               )}
-              <p className="px-2 pt-2 text-[10px] leading-4 text-[#626a76]">
-                Chats are kept in memory for this browser session.
-              </p>
             </section>
           </div>
         </ScrollArea>

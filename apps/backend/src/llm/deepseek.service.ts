@@ -1,7 +1,4 @@
-import { Injectable } from "@nestjs/common";
-
-// Minimal DeepSeek chat-completions client. DeepSeek's API is OpenAI-compatible,
-// so this shape mirrors the standard chat/completions + tools request format.
+import { Injectable, Logger } from "@nestjs/common";
 
 interface DeepSeekToolDef {
   type: "function";
@@ -68,56 +65,110 @@ const TOOL_DEFINITIONS: DeepSeekToolDef[] = [
   },
 ];
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 @Injectable()
 export class DeepSeekService {
+  private readonly logger = new Logger(DeepSeekService.name);
   private readonly apiKey = process.env.OPENROUTER_API_KEY ?? "";
   private readonly baseUrl = "https://openrouter.ai/api/v1";
+
+  // OpenRouter tries these in order if one fails or is overloaded.
+  // All free: no paid model here, so you can never be billed.
+  // Override with OPENROUTER_MODELS="a,b,c" in your .env file.
+  private readonly models = (
+    process.env.OPENROUTER_MODELS ??
+    "nvidia/nemotron-3-ultra-550b-a55b:free," +
+      "nvidia/nemotron-3-super-120b-a12b:free," +
+      "thinkingmachines/inkling:free"
+  )
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+  private readonly maxTokens = Number(process.env.OPENROUTER_MAX_TOKENS ?? 4096);
+  private readonly maxRetries = 4;
 
   async chat(messages: DeepSeekMessage[]) {
     if (!this.apiKey) {
       throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
     }
 
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "nvidia/nemotron-3-ultra-550b-a55b:free",
-        messages,
-        tools: TOOL_DEFINITIONS,
-        tool_choice: "auto",
-      }),
-    });
+    let lastError = "Unknown error";
 
-    const data = await response.json().catch(() => null);
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      let response: Response;
 
-    if (!response.ok) {
-      console.error("OpenRouter API error response:", data);
-      throw new Error(
-        `OpenRouter API error (${response.status}): ${
-          data?.error?.message ?? JSON.stringify(data)
-        }`,
-      );
+      // Network-level failures (dropped connection, DNS) are retryable too.
+      try {
+        response = await fetch(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.apiKey}`,
+          },
+          body: JSON.stringify({
+            models: this.models,
+            messages,
+            tools: TOOL_DEFINITIONS,
+            tool_choice: "auto",
+            max_tokens: this.maxTokens,
+            provider: { allow_fallbacks: true },
+          }),
+        });
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+        if (attempt < this.maxRetries) {
+          const delay = this.backoff(attempt);
+          this.logger.warn(
+            `Network error (${lastError}). Retry ${attempt + 1}/${this.maxRetries} in ${Math.round(delay)}ms`,
+          );
+          await sleep(delay);
+          continue;
+        }
+        throw new Error(`OpenRouter network error: ${lastError}`);
+      }
+
+      const data = await response.json().catch(() => null);
+
+      // Retryable: rate limit or transient server error.
+      const retryable = response.status === 429 || response.status >= 500;
+
+      // OpenRouter can return HTTP 200 with an error object in the body
+      // (e.g. "Service temporarily overloaded" from the provider).
+      const bodyError = response.ok && (!data || data.error);
+      const bodyRetryable = bodyError && [429, 502, 503, 504].includes(Number(data?.error?.code));
+
+      // Success path.
+      if (response.ok && !bodyError) {
+        if (!Array.isArray(data.choices) || !data.choices[0]) {
+          this.logger.error("Unexpected OpenRouter response shape", data);
+          throw new Error("OpenRouter response missing 'choices' array");
+        }
+        return data;
+      }
+
+      lastError = data?.error?.message ?? JSON.stringify(data);
+
+      if ((retryable || bodyRetryable) && attempt < this.maxRetries) {
+        const retryAfter = Number(response.headers.get("retry-after"));
+        const delay = retryAfter ? retryAfter * 1000 : this.backoff(attempt);
+
+        this.logger.warn(
+          `OpenRouter ${response.status} (${lastError}). Retry ${attempt + 1}/${this.maxRetries} in ${Math.round(delay)}ms`,
+        );
+        await sleep(delay);
+        continue;
+      }
+
+      this.logger.error("OpenRouter API error response:", data);
+      throw new Error(`OpenRouter API error (${response.status}): ${lastError}`);
     }
 
-    // OpenRouter can return HTTP 200 with an error object in the body
-    // (e.g. invalid/retired model slug, provider-side failure) — catch
-    // that here instead of letting a downstream `.choices[0]` crash.
-    if (!data || data.error) {
-      console.error("OpenRouter returned an error payload with 200 OK:", data);
-      throw new Error(
-        `OpenRouter error: ${data?.error?.message ?? "Unknown error, no choices returned"}`,
-      );
-    }
+    throw new Error(`OpenRouter failed after retries: ${lastError}`);
+  }
 
-    if (!Array.isArray(data.choices) || !data.choices[0]) {
-      console.error("Unexpected OpenRouter response shape:", data);
-      throw new Error("OpenRouter response missing 'choices' array");
-    }
-
-    return data;
+  private backoff(attempt: number): number {
+    return Math.min(1000 * 2 ** attempt, 15000) + Math.random() * 500;
   }
 }

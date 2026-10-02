@@ -7,3 +7,7 @@ out/
 coverage/
 pnpm-lock.yaml
 *.tsbuildinfo
+apps/backend/.agents/skills/
+apps/backend/.claude/skills/
+apps/backend/.cursor/skills/
+apps/backend/.devin/skills/

@@ -190,7 +190,7 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
                 submit();
               }
             }}
-            placeholder="Ask Dion to create or refine..."
+            placeholder="Ask Dino to create or refine..."
             className="min-h-20 resize-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:ring-0"
           />
           <div className="flex items-center justify-between px-2 pb-1">
@@ -217,7 +217,7 @@ export default function Chat({ workspaceId }: { workspaceId: string }) {
           </div>
         </div>
         <p className="mt-2 text-center text-[11px] text-muted-foreground">
-          Dion can make mistakes. Review important details.
+          Dino can make mistakes. Review important details.
         </p>
       </div>
     </section>

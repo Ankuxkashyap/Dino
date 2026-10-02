@@ -1,8 +1,14 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { v4 as uuid } from "uuid";
-import type { ChatMessage, ProposedEdit, SendMessageResponse } from "@ai-agent/shared-types";
+import { ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import type {
+  ChatMessage,
+  ChatSessionDetails,
+  ChatSessionSummary,
+  ProposedEdit,
+  SendMessageResponse,
+} from "@ai-agent/shared-types";
 import { DeepSeekService } from "../llm/deepseek.service";
 import { ToolsService } from "../tools/tools.service";
+import { PrismaService } from "../prisma/prisma.service";
 
 interface DeepSeekMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -32,20 +38,86 @@ const WARN_TURN = 6;
 
 @Injectable()
 export class ChatService {
-  // Session id -> conversation history. In-memory for this starter.
-  private sessions = new Map<string, DeepSeekMessage[]>();
+  private readonly activeSessions = new Set<string>();
   private readonly logger = new Logger(ChatService.name);
 
   constructor(
     private readonly deepSeek: DeepSeekService,
     private readonly tools: ToolsService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  private getSession(sessionId: string): DeepSeekMessage[] {
-    if (!this.sessions.has(sessionId)) {
-      this.sessions.set(sessionId, [{ role: "system", content: SYSTEM_PROMPT }]);
-    }
-    return this.sessions.get(sessionId)!;
+  private toSummary(session: {
+    id: string;
+    workspaceId: string;
+    title: string;
+    createdAt: Date;
+    updatedAt: Date;
+  }): ChatSessionSummary {
+    return {
+      ...session,
+      createdAt: session.createdAt.toISOString(),
+      updatedAt: session.updatedAt.toISOString(),
+    };
+  }
+
+  private toMessage(message: {
+    id: string;
+    role: string;
+    content: string;
+    createdAt: Date;
+  }): ChatMessage {
+    return {
+      id: message.id,
+      role: message.role as ChatMessage["role"],
+      content: message.content,
+      createdAt: message.createdAt.toISOString(),
+    };
+  }
+
+  async createSession(workspaceId: string): Promise<ChatSessionSummary> {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+    if (!workspace) throw new NotFoundException(`Workspace not found: ${workspaceId}`);
+    const session = await this.prisma.chatSession.create({ data: { workspaceId } });
+    return this.toSummary(session);
+  }
+
+  async listSessions(workspaceId: string): Promise<ChatSessionSummary[]> {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+    if (!workspace) throw new NotFoundException(`Workspace not found: ${workspaceId}`);
+    const sessions = await this.prisma.chatSession.findMany({
+      where: { workspaceId },
+      orderBy: { updatedAt: "desc" },
+    });
+    return sessions.map((session) => this.toSummary(session));
+  }
+
+  async getSessionDetails(sessionId: string): Promise<ChatSessionDetails> {
+    const session = await this.prisma.chatSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        messages: { orderBy: { createdAt: "asc" } },
+        edits: { orderBy: { createdAt: "desc" } },
+      },
+    });
+    if (!session) throw new NotFoundException(`Chat session not found: ${sessionId}`);
+
+    return {
+      session: this.toSummary(session),
+      messages: session.messages.map((message) => this.toMessage(message)),
+      proposedEdits: session.edits.map((edit) => ({
+        id: edit.id,
+        path: edit.path,
+        originalContent: edit.originalContent,
+        newContent: edit.newContent,
+        reason: edit.reason,
+        status: edit.status as ProposedEdit["status"],
+      })),
+    };
+  }
+
+  async hasSession(sessionId: string): Promise<boolean> {
+    return (await this.prisma.chatSession.count({ where: { id: sessionId } })) > 0;
   }
 
   /**
@@ -55,6 +127,7 @@ export class ChatService {
    */
   private async runTool(
     workspaceId: string,
+    sessionId: string,
     call: NonNullable<DeepSeekMessage["tool_calls"]>[number],
     seenCalls: Set<string>,
     proposedEdits: ProposedEdit[],
@@ -76,7 +149,7 @@ export class ChatService {
           const entries = await Promise.resolve(this.tools.listDirectory(workspaceId, args));
           output = entries.join("\n");
         } else if (call.function.name === "propose_edit") {
-          const edit = await Promise.resolve(this.tools.proposeEdit(workspaceId, args));
+          const edit = await this.tools.proposeEdit(workspaceId, sessionId, args);
           proposedEdits.push(edit);
           output = `Edit staged with id ${edit.id}, waiting for user approval.`;
         } else {
@@ -96,73 +169,105 @@ export class ChatService {
     userMessage: string,
     onProgress?: (event: ChatProgressEvent) => void,
   ): Promise<SendMessageResponse> {
-    const history = this.getSession(sessionId);
-    history.push({ role: "user", content: userMessage });
-
-    const proposedEdits: ProposedEdit[] = [];
-    const seenCalls = new Set<string>();
-
-    for (let turn = 0; turn < MAX_TURNS; turn++) {
-      if (turn === WARN_TURN) {
-        history.push({
-          role: "user",
-          content:
-            "You're running low on turns. Based on everything you've read so far, give your final answer now instead of calling more tools.",
-        });
-      }
-
-      onProgress?.({ turn, status: "thinking" });
-
-      const t0 = Date.now();
-      const completion = await this.deepSeek.chat(history);
-      const choice = completion.choices[0];
-      const llmMs = Date.now() - t0;
-
-      const message = choice.message;
-
-      const toolNames = message.tool_calls?.map((call: ToolCall) => call.function.name);
-      this.logger.log(
-        `[turn ${turn}] LLM call: ${llmMs}ms | history: ${JSON.stringify(history).length} chars | calls: ${toolNames ?? "final answer"}`,
-      );
-
-      history.push(message);
-
-      const toolCalls: ToolCall[] = message.tool_calls ?? [];
-      if (toolCalls.length === 0) {
-        onProgress?.({ turn, status: "final_answer" });
-        const reply: ChatMessage = {
-          id: uuid(),
-          role: "assistant",
-          content: message.content ?? "",
-          createdAt: new Date().toISOString(),
-        };
-        return { reply, proposedEdits };
-      }
-
-      onProgress?.({
-        turn,
-        status: "tool_call",
-        detail: toolCalls.map((c) => c.function.name).join(", "),
-      });
-
-      // Run all tool calls from this turn in parallel instead of
-      // one at a time — they're independent reads/proposals within
-      // a single model turn.
-      const t1 = Date.now();
-      const results = await Promise.all(
-        toolCalls.map((call) => this.runTool(workspaceId, call, seenCalls, proposedEdits)),
-      );
-      this.logger.log(`[turn ${turn}] tool calls took ${Date.now() - t1}ms`);
-
-      for (const result of results) {
-        history.push({ role: "tool", ...result });
-      }
+    const session = await this.prisma.chatSession.findFirst({
+      where: { id: sessionId, workspaceId },
+      include: { messages: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!session) throw new NotFoundException("Chat session not found in this workspace.");
+    if (this.activeSessions.has(sessionId)) {
+      throw new ConflictException("A response is already being generated for this chat.");
     }
 
-    throw new Error("Agent loop exceeded max turns without a final answer.");
-  }
+    this.activeSessions.add(sessionId);
+    try {
+      const history: DeepSeekMessage[] = [
+        { role: "system", content: SYSTEM_PROMPT },
+        ...session.messages
+          .filter((item) => item.role === "user" || item.role === "assistant")
+          .map((item) => ({
+            role: item.role as "user" | "assistant",
+            content: item.content,
+          })),
+        { role: "user", content: userMessage },
+      ];
+      const [savedUserMessage] = await this.prisma.$transaction([
+        this.prisma.message.create({ data: { sessionId, role: "user", content: userMessage } }),
+        this.prisma.chatSession.update({
+          where: { id: sessionId },
+          data: {
+            updatedAt: new Date(),
+            ...(session.title === "New chat" ? { title: userMessage.slice(0, 32) } : {}),
+          },
+        }),
+      ]);
 
-  getHistory(sessionId: string): DeepSeekMessage[] {
-    return this.getSession(sessionId);
+      const proposedEdits: ProposedEdit[] = [];
+      const seenCalls = new Set<string>();
+
+      for (let turn = 0; turn < MAX_TURNS; turn++) {
+        if (turn === WARN_TURN) {
+          history.push({
+            role: "user",
+            content:
+              "You're running low on turns. Based on everything you've read so far, give your final answer now instead of calling more tools.",
+          });
+        }
+
+        onProgress?.({ turn, status: "thinking" });
+
+        const t0 = Date.now();
+        const completion = await this.deepSeek.chat(history);
+        const choice = completion.choices[0];
+        const llmMs = Date.now() - t0;
+
+        const message = choice.message;
+
+        const toolNames = message.tool_calls?.map((call: ToolCall) => call.function.name);
+        this.logger.log(
+          `[turn ${turn}] LLM call: ${llmMs}ms | history: ${JSON.stringify(history).length} chars | calls: ${toolNames ?? "final answer"}`,
+        );
+
+        history.push(message);
+
+        const toolCalls: ToolCall[] = message.tool_calls ?? [];
+        if (toolCalls.length === 0) {
+          onProgress?.({ turn, status: "final_answer" });
+          const savedReply = await this.prisma.message.create({
+            data: { sessionId, role: "assistant", content: message.content ?? "" },
+          });
+          await this.prisma.chatSession.update({
+            where: { id: sessionId },
+            data: { updatedAt: new Date() },
+          });
+          const reply = this.toMessage(savedReply);
+          return { userMessage: this.toMessage(savedUserMessage), reply, proposedEdits };
+        }
+
+        onProgress?.({
+          turn,
+          status: "tool_call",
+          detail: toolCalls.map((c) => c.function.name).join(", "),
+        });
+
+        // Run all tool calls from this turn in parallel instead of
+        // one at a time — they're independent reads/proposals within
+        // a single model turn.
+        const t1 = Date.now();
+        const results = await Promise.all(
+          toolCalls.map((call) =>
+            this.runTool(workspaceId, sessionId, call, seenCalls, proposedEdits),
+          ),
+        );
+        this.logger.log(`[turn ${turn}] tool calls took ${Date.now() - t1}ms`);
+
+        for (const result of results) {
+          history.push({ role: "tool", ...result });
+        }
+      }
+
+      throw new Error("Agent loop exceeded max turns without a final answer.");
+    } finally {
+      this.activeSessions.delete(sessionId);
+    }
   }
 }

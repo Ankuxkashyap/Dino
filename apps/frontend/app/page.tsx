@@ -136,7 +136,7 @@ export default function Page() {
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ACCENT }} />
               local ai development harness
             </div>
-            <h1 className="font-mono text-6xl tracking-tight sm:text-8xl">Dion</h1>
+            <h1 className="font-mono text-6xl tracking-tight sm:text-8xl">Dino</h1>
             <p className="mx-auto mt-7 max-w-2xl text-lg leading-8 text-black/80 sm:text-xl">
               Connect your local project to your favorite LLM.
               <br className="hidden sm:block" /> Describe the change, and watch it happen in your
@@ -175,8 +175,8 @@ export default function Page() {
           </Link>
         </Button>
         <footer className="mx-auto mt-24 flex max-w-6xl flex-col justify-between gap-4 border-t border-white/15 pt-6 text-sm text-white/40 sm:flex-row">
-          <span className="font-mono text-white/80">dion</span>
-          <span>© 2026 Dion. Built for local AI development.</span>
+          <span className="font-mono text-white/80">dino</span>
+          <span>© 2026 Dino. Built for local AI development.</span>
         </footer>
       </section>
     </main>

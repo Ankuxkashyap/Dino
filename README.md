@@ -59,12 +59,23 @@ packages/
    cp apps/backend/.env.example apps/backend/.env
    # then edit apps/backend/.env and set DEEPSEEK_API_KEY
    ```
-3. Run everything:
+3. Start PostgreSQL, create an `ai_agent` database, and set `DATABASE_URL` in
+   `apps/backend/.env`. For a local database, the example format is:
+   ```env
+   DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/ai_agent?schema=public"
+   ```
+4. Create and apply the initial schema migration:
+   ```bash
+   pnpm --filter @ai-agent/backend prisma:migrate:dev -- --name init
+   ```
+5. Run everything:
    ```bash
    pnpm dev
    ```
-4. Open `http://localhost:3000`, paste the absolute path to a local project
+6. Open `http://localhost:3000`, paste the absolute path to a local project
    folder, and start chatting.
+
+Use `pnpm --filter @ai-agent/backend prisma:studio` to inspect the database.
 
 ## Current scope (v1)
 

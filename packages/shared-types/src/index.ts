@@ -52,6 +52,24 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface ChatSessionSummary {
+  id: string;
+  workspaceId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatSessionDetails {
+  session: ChatSessionSummary;
+  messages: ChatMessage[];
+  proposedEdits: ProposedEdit[];
+}
+
+export interface CreateChatSessionRequest {
+  workspaceId: string;
+}
+
 export interface SendMessageRequest {
   workspaceId: string;
   sessionId: string;
@@ -59,6 +77,7 @@ export interface SendMessageRequest {
 }
 
 export interface SendMessageResponse {
+  userMessage: ChatMessage;
   reply: ChatMessage;
   proposedEdits: ProposedEdit[];
 }
@@ -71,4 +90,9 @@ export interface ApplyEditRequest {
 export interface ApplyEditResponse {
   success: boolean;
   path: string;
+}
+
+export interface RejectEditRequest {
+  workspaceId: string;
+  editId: string;
 }

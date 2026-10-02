@@ -6,7 +6,11 @@ import {
   sendMessage,
   applyEdit,
   rejectEdit,
+  listSessions,
+  createSession as createPersistentSession,
+  getSession,
 } from "@/lib/apis/api"; // adjust path to your api file
+import type { ChatSessionSummary } from "@ai-agent/shared-types";
 
 // Mirrors ChatProgressEvent from ChatService — adjust if the shape differs
 export interface ChatProgressEvent {
@@ -19,6 +23,7 @@ export interface ChatSessionPreview {
   sessionId: string;
   workspaceId: string;
   title: string;
+  updatedAt?: string;
   messages: ChatMessage[];
   proposedEdits: ProposedEdit[];
 }
@@ -45,9 +50,9 @@ interface ChatState {
   // actions
   createWorkspace: (rootPath: string, name: string) => Promise<void>;
   loadWorkspaces: () => Promise<void>;
-  selectWorkspace: (workspace: WorkspaceConfig) => void;
-  startNewChat: () => void;
-  selectChat: (sessionId: string) => void;
+  selectWorkspace: (workspace: WorkspaceConfig) => Promise<void>;
+  startNewChat: () => Promise<void>;
+  selectChat: (sessionId: string) => Promise<void>;
   pushUserMessage: (message: string) => void;
   approveEdit: (editId: string, workspaceId: string) => Promise<void>;
   setSessionId: (sessionId: string) => void;
@@ -55,7 +60,11 @@ interface ChatState {
   sendChatMessage: (workspaceId: string, message: string) => Promise<void>;
   // for socket-driven updates
   handleProgress: (event: ChatProgressEvent) => void;
-  handleFinal: (result: { reply: ChatMessage; proposedEdits: ProposedEdit[] }) => void;
+  handleFinal: (result: {
+    userMessage: ChatMessage;
+    reply: ChatMessage;
+    proposedEdits: ProposedEdit[];
+  }) => void;
   handleSocketError: (message: string) => void;
 
   //   approveEdit: (editId: string) => Promise<void>;
@@ -93,67 +102,63 @@ export const useChatStore = create<ChatState>((set, get) => ({
             ? state.workspace
             : (workspaces[0] ?? null);
         if (!workspace || workspace.id === state.workspace?.id) return { workspaces, workspace };
-        const sessionId = crypto.randomUUID();
-        return {
-          workspaces,
-          workspace,
-          sessionId,
-          messages: [],
-          proposedEdits: [],
-          chats: [
-            {
-              sessionId,
-              workspaceId: workspace.id,
-              title: "New chat",
-              messages: [],
-              proposedEdits: [],
-            },
-            ...state.chats,
-          ],
-        };
+        return { workspaces, workspace };
       });
+      const workspace = get().workspace;
+      if (workspace) await get().selectWorkspace(workspace);
     } catch (err) {
       set({ workspaceError: (err as Error).message });
     }
   },
 
-  selectWorkspace: (workspace) => {
-    const sessionId = crypto.randomUUID();
+  selectWorkspace: async (workspace) => {
     set((state) => ({
       workspace,
       workspaceError: null,
-      sessionId,
+      sessionId: null,
       messages: [],
       proposedEdits: [],
-      chats: [
-        {
-          sessionId,
-          workspaceId: workspace.id,
-          title: "New chat",
-          messages: [],
-          proposedEdits: [],
-        },
-        ...state.chats,
-      ],
+      chats: state.chats.filter((chat) => chat.workspaceId !== workspace.id),
       chatError: null,
       progress: null,
       isSending: false,
     }));
+    try {
+      const sessions = await listSessions(workspace.id);
+      if (get().workspace?.id !== workspace.id) return;
+      const chats: ChatSessionPreview[] = sessions.map((session: ChatSessionSummary) => ({
+        sessionId: session.id,
+        workspaceId: workspace.id,
+        title: session.title,
+        updatedAt: session.updatedAt,
+        messages: [],
+        proposedEdits: [],
+      }));
+      set({
+        chats: [...get().chats.filter((chat) => chat.workspaceId !== workspace.id), ...chats],
+      });
+      if (sessions.length) await get().selectChat(sessions[0].id);
+    } catch (err) {
+      set({ workspaceError: (err as Error).message });
+    }
   },
 
-  startNewChat: () =>
-    set((state) => {
-      if (!state.workspace) return {};
-      const sessionId = crypto.randomUUID();
-      return {
-        sessionId,
+  startNewChat: async () => {
+    const workspace = get().workspace;
+    if (!workspace) return;
+    try {
+      const session = await createPersistentSession(workspace.id);
+      if (get().workspace?.id !== workspace.id) return;
+      set((state) => ({
+        sessionId: session.id,
         messages: [],
         proposedEdits: [],
         chats: [
           {
-            sessionId,
-            workspaceId: state.workspace.id,
-            title: "New chat",
+            sessionId: session.id,
+            workspaceId: workspace.id,
+            title: session.title,
+            updatedAt: session.updatedAt,
             messages: [],
             proposedEdits: [],
           },
@@ -162,22 +167,38 @@ export const useChatStore = create<ChatState>((set, get) => ({
         chatError: null,
         progress: null,
         isSending: false,
-      };
-    }),
+      }));
+    } catch (err) {
+      set({ chatError: (err as Error).message });
+    }
+  },
 
-  selectChat: (sessionId) =>
-    set((state) => {
-      const chat = state.chats.find((item) => item.sessionId === sessionId);
-      if (!chat) return {};
-      return {
-        sessionId,
-        messages: chat.messages,
-        proposedEdits: chat.proposedEdits,
-        chatError: null,
-        progress: null,
-        isSending: false,
-      };
-    }),
+  selectChat: async (sessionId) => {
+    const chat = get().chats.find((item) => item.sessionId === sessionId);
+    if (!chat) return;
+    set({ sessionId, chatError: null, progress: null, isSending: false });
+    try {
+      const details = await getSession(sessionId);
+      if (get().sessionId !== sessionId) return;
+      set((state) => ({
+        messages: details.messages,
+        proposedEdits: details.proposedEdits,
+        chats: state.chats.map((item) =>
+          item.sessionId === sessionId
+            ? {
+                ...item,
+                title: details.session.title,
+                messages: details.messages,
+                proposedEdits: details.proposedEdits,
+                updatedAt: details.session.updatedAt,
+              }
+            : item,
+        ),
+      }));
+    } catch (err) {
+      set({ chatError: (err as Error).message });
+    }
+  },
 
   pushUserMessage: (content) =>
     set((state) => {
@@ -230,27 +251,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ workspaceLoading: true, workspaceError: null });
     try {
       const workspace = await registerWorkspace(rootPath, name);
-      const sessionId = crypto.randomUUID();
       set((state) => ({
         workspace,
         workspaces: [workspace, ...state.workspaces.filter((item) => item.id !== workspace.id)],
         workspaceLoading: false,
-        sessionId,
+        sessionId: null,
         messages: [],
         proposedEdits: [],
-        chats: [
-          {
-            sessionId,
-            workspaceId: workspace.id,
-            title: "New chat",
-            messages: [],
-            proposedEdits: [],
-          },
-        ],
+        chats: state.chats.filter((chat) => chat.workspaceId !== workspace.id),
         chatError: null,
         progress: null,
         isSending: false,
       }));
+      await get().startNewChat();
     } catch (err) {
       set({
         workspaceError: (err as Error).message,
@@ -284,7 +297,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const result = await sendMessage({ workspaceId, sessionId, message });
       set((state) => ({
-        messages: [...state.messages, result.reply],
+        messages: [
+          ...state.messages.slice(0, state.messages.map((item) => item.role).lastIndexOf("user")),
+          result.userMessage,
+          result.reply,
+        ],
         proposedEdits: [...state.proposedEdits, ...result.proposedEdits],
         isSending: false,
         progress: null,
@@ -302,7 +319,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   // Called from your socket "final" listener
   handleFinal: (result) => {
     set((state) => {
-      const messages = [...state.messages, result.reply];
+      const lastUserIndex = state.messages.map((message) => message.role).lastIndexOf("user");
+      const messages = state.messages.map((message, index) =>
+        index === lastUserIndex ? result.userMessage : message,
+      );
+      messages.push(result.reply);
       const proposedEdits = [...state.proposedEdits, ...result.proposedEdits];
       return {
         messages,
@@ -344,7 +365,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       editActionLoading: { ...state.editActionLoading, [editId]: true },
     }));
     try {
-      await rejectEdit(editId);
+      const workspaceId = get().workspace?.id;
+      if (!workspaceId) throw new Error("No active workspace");
+      await rejectEdit(workspaceId, editId);
       set((state) => ({
         proposedEdits: state.proposedEdits.filter((e) => e.id !== editId),
         chats: state.chats.map((chat) =>

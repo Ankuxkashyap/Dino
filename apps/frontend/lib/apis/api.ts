@@ -4,6 +4,8 @@ import type {
   WorkspaceConfig,
   ApplyEditRequest,
   ApplyEditResponse,
+  ChatSessionSummary,
+  ChatSessionDetails,
 } from "@ai-agent/shared-types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:4000";
@@ -53,11 +55,33 @@ export async function applyEdit(request: ApplyEditRequest): Promise<ApplyEditRes
   return res.json();
 }
 
-export async function rejectEdit(editId: string): Promise<void> {
+export async function rejectEdit(workspaceId: string, editId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/edits/reject`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ editId }),
+    body: JSON.stringify({ workspaceId, editId }),
   });
   if (!res.ok) throw new Error(await res.text());
+}
+
+export async function listSessions(workspaceId: string): Promise<ChatSessionSummary[]> {
+  const res = await fetch(`${API_BASE}/sessions?workspaceId=${encodeURIComponent(workspaceId)}`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function createSession(workspaceId: string): Promise<ChatSessionSummary> {
+  const res = await fetch(`${API_BASE}/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workspaceId }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function getSession(sessionId: string): Promise<ChatSessionDetails> {
+  const res = await fetch(`${API_BASE}/sessions/${encodeURIComponent(sessionId)}`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
 }

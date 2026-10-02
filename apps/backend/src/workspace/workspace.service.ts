@@ -1,13 +1,20 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from "@nestjs/common";
-import { existsSync, statSync } from "fs";
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Logger,
+  ConflictException,
+} from "@nestjs/common";
+import { existsSync, realpathSync, statSync } from "fs";
 import { resolve, win32, posix, sep, relative } from "path";
 import { v4 as uuid } from "uuid";
 import type { WorkspaceConfig } from "@ai-agent/shared-types";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class WorkspaceService {
-  private workspaces = new Map<string, WorkspaceConfig>();
   private readonly logger = new Logger(WorkspaceService.name);
+  constructor(private readonly prisma: PrismaService) {}
 
   private resolveCrossPlatform(rawPath: string): string {
     const trimmed = rawPath.trim();
@@ -22,7 +29,7 @@ export class WorkspaceService {
     );
   }
 
-  register(rootPath: string, name: string): WorkspaceConfig {
+  async register(rootPath: string, name: string): Promise<WorkspaceConfig> {
     const absolutePath = this.resolveCrossPlatform(rootPath);
     this.logger.log(`Registering workspace: ${name} (${absolutePath})`);
 
@@ -38,31 +45,64 @@ export class WorkspaceService {
       rootPath: absolutePath,
       name,
     };
-    this.workspaces.set(workspace.id, workspace);
+    const existing = await this.prisma.workspace.findUnique({ where: { rootPath: absolutePath } });
+    if (existing) return existing;
+    try {
+      await this.prisma.workspace.create({ data: workspace });
+    } catch {
+      // A concurrent registration of the same path can win after the lookup.
+      const raced = await this.prisma.workspace.findUnique({ where: { rootPath: absolutePath } });
+      if (raced) return raced;
+      throw new ConflictException("Could not register this workspace.");
+    }
     this.logger.log(`Workspace registered: ${workspace.id}`);
     return workspace;
   }
 
-  get(id: string): WorkspaceConfig {
-    const workspace = this.workspaces.get(id);
+  async get(id: string): Promise<WorkspaceConfig> {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id } });
     if (!workspace) {
       throw new NotFoundException(`Workspace not found: ${id}`);
     }
     return workspace;
   }
 
-  list(): WorkspaceConfig[] {
-    return Array.from(this.workspaces.values());
+  async list(): Promise<WorkspaceConfig[]> {
+    const workspaces = await this.prisma.workspace.findMany();
+    return workspaces;
   }
 
-  resolveSafePath(workspaceId: string, relativePath: string): string {
-    const workspace = this.get(workspaceId);
+  async resolveSafePath(workspaceId: string, relativePath: string): Promise<string> {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+    if (!workspace) {
+      throw new NotFoundException(`Workspace not found: ${workspaceId}`);
+    }
     const target = resolve(workspace.rootPath, relativePath);
 
     const rel = relative(workspace.rootPath, target);
     const escapesRoot = rel === ".." || rel.startsWith(`..${sep}`) || resolve(rel) === rel;
 
     if (escapesRoot) {
+      throw new BadRequestException(`Path escapes workspace boundary: ${relativePath}`);
+    }
+    const rootReal = realpathSync(workspace.rootPath);
+    let targetReal: string;
+    try {
+      targetReal = realpathSync(target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // New files may have missing parent directories; find the nearest existing ancestor.
+      let ancestor = resolve(target, "..");
+      while (!existsSync(ancestor) && ancestor !== rootReal) ancestor = resolve(ancestor, "..");
+      const ancestorReal = realpathSync(ancestor);
+      targetReal = resolve(ancestorReal, relative(ancestor, target));
+    }
+    const realRelative = relative(rootReal, targetReal);
+    if (
+      realRelative === ".." ||
+      realRelative.startsWith(`..${sep}`) ||
+      resolve(realRelative) === realRelative
+    ) {
       throw new BadRequestException(`Path escapes workspace boundary: ${relativePath}`);
     }
     return target;

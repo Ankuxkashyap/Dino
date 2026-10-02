@@ -47,7 +47,7 @@ export default function AgentRightRail() {
               <FileCode2 size={18} className="mx-auto text-[#69717d]" />
               <p className="mt-2 text-xs font-medium text-[#b0b6c0]">No changes to review</p>
               <p className="mt-1 text-[10px] leading-4 text-[#777f8b]">
-                When Dion proposes a code change, you can inspect it here before applying it.
+                When Dino proposes a code change, you can inspect it here before applying it.
               </p>
             </div>
           )}
