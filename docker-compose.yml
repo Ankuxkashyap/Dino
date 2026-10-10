@@ -3,17 +3,50 @@ services:
     image: pgvector/pgvector:pg17
     container_name: ai-agent-postgres
     restart: unless-stopped
-
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: dino_db
-
     ports:
       - "5432:5432"
-
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d dino_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: ai-agent-backend
+    restart: unless-stopped
+    env_file:
+      - apps/backend/.env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/dino_db?schema=public
+      FRONTEND_ORIGIN: http://localhost:3000
+      GOOGLE_CALLBACK_URL: http://localhost:4000/auth/google/callback
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: http://localhost:4000
+    container_name: ai-agent-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:

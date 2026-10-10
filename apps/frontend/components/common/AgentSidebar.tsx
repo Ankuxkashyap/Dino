@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, FileCode2, Folder, FolderOpen, LogOut, Plus, Search, X } from "lucide-react";
+import { Bot, FileCode2, Folder, FolderOpen, LogOut, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,11 +15,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useChatStore } from "@/stores/store";
+import { Skeleton } from "@/components/ui/skeleton";
 import { listWorkspaceFiles, logout } from "@/lib/apis/api";
 
 export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [workspacesLoading, setWorkspacesLoading] = useState(true);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pathInput, setPathInput] = useState("");
   const [fileState, setFileState] = useState<{
@@ -50,7 +53,13 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
   };
 
   useEffect(() => {
-    void loadWorkspaces();
+    let active = true;
+    void loadWorkspaces().finally(() => {
+      if (active) setWorkspacesLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [loadWorkspaces]);
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +79,10 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
   const filesLoading = Boolean(workspace && fileState?.workspaceId !== workspace.id);
   const filesError = fileState?.workspaceId === workspace?.id ? fileState?.error : null;
   const files = fileState?.workspaceId === workspace?.id ? (fileState?.entries ?? []) : [];
+  const visibleWorkspaces = workspaces.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
+  const visibleChats = workspace
+    ? chats.filter((chat) => chat.workspaceId === workspace.id && chat.title.toLowerCase().includes(query.toLowerCase()))
+    : [];
 
   const connectWorkspace = async () => {
     const path = pathInput.trim();
@@ -90,57 +103,51 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
       <aside
         className={
           mobile
-            ? "flex h-full w-full flex-col overflow-hidden bg-[#111318] text-[#e5e7eb]"
-            : "hidden h-dvh w-[286px] min-w-[286px] flex-none flex-col overflow-hidden border-r border-[#252830] bg-[#111318] text-[#e5e7eb] lg:flex"
+            ? "flex h-full w-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground"
+            : "hidden h-dvh w-64 min-w-64 flex-none flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex"
         }
       >
-        <div className="flex h-14 items-center justify-between border-b border-[#252830] px-4">
-          <div className="flex items-center gap-2.5 text-sm font-semibold">
-            <span className="grid size-7 place-items-center rounded-lg bg-emerald-400 text-[#0d1712]">
+        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
+          <div className="flex items-center gap-3 text-sm font-semibold">
+            <span className="grid size-7 place-items-center rounded-lg bg-foreground text-background">
               <Bot size={16} />
             </span>
-            Dino <span className="text-[10px] font-normal text-[#7f8794]">LOCAL AGENT</span>
+            Dino <span className="text-xs font-normal text-muted-foreground">LOCAL AGENT</span>
           </div>
-          {mobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Close navigation"
-              onClick={() => setDialogOpen(false)}
-            >
-              <X size={16} />
-            </Button>
-          )}
         </div>
         <ScrollArea className="min-w-0 flex-1 px-3 py-4">
           <div className="flex flex-col gap-6">
             <Button
               onClick={() => (workspace ? void startNewChat() : setDialogOpen(true))}
-              className="h-9 w-full justify-start gap-2 rounded-lg bg-[#20242c] text-[#f3f4f6] hover:bg-[#2a303a]"
+              className="min-h-11 w-full justify-start gap-2 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/80"
               size="sm"
             >
               <Plus size={15} />
               New chat
             </Button>
+            <label htmlFor="workspace-filter" className="mb-2 block px-1 text-xs font-medium text-muted-foreground">
+              Filter workspaces
+            </label>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#777f8c]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Filter workspaces"
+                id="workspace-filter"
+                placeholder="Search by name"
                 aria-label="Filter workspaces"
-                className="h-9 border-[#292e37] bg-[#181b21] pl-9 text-sm text-[#e5e7eb] placeholder:text-[#717986]"
+                className="h-10 border-input bg-background pl-9 text-sm text-sidebar-foreground placeholder:text-muted-foreground"
               />
             </div>
             <section>
               <div className="flex items-center justify-between px-2 pb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7f8794]">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Workspaces
                 </p>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-6 text-[#89919d] hover:text-white"
+                  className="size-11 text-muted-foreground hover:text-foreground"
                   aria-label="Add workspace"
                   onClick={() => setDialogOpen(true)}
                 >
@@ -154,56 +161,77 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
                     key={item.id}
                     variant="ghost"
                     onClick={() => void selectWorkspace(item)}
-                    className={`h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-left text-[13px] ${workspace?.id === item.id ? "bg-[#20242c] text-white hover:bg-[#252a33]" : "text-[#adb3bd] hover:bg-[#1b1f26] hover:text-white"}`}
+                    className={`min-h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-sm ${workspace?.id === item.id ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
                   >
                     <Folder
                       size={15}
-                      className={workspace?.id === item.id ? "text-emerald-300" : "text-[#8b93a0]"}
+                      className={workspace?.id === item.id ? "text-primary" : "text-muted-foreground"}
                     />
                     <span className="truncate">{item.name}</span>
                   </Button>
                 ))}
-              {!workspaces.length && (
-                <p className="px-2 py-2 text-xs text-[#7f8794]">
-                  No workspaces yet. Connect a project folder to begin.
+              {workspaceError && !dialogOpen && (
+                <p role="alert" className="px-2 py-2 text-xs text-destructive">
+                  Could not load workspace data.
+                </p>
+              )}
+              {workspacesLoading && (
+                <div role="status" aria-label="Loading workspaces" className="space-y-2 px-2 py-2">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-4/5" />
+                </div>
+              )}
+              {!workspaceError && !workspacesLoading && !visibleWorkspaces.length && (
+                <p className="px-2 py-2 text-xs text-muted-foreground">
+                  {workspaces.length ? "No workspaces match your filter." : "No workspaces yet. Connect a project folder to begin."}
                 </p>
               )}
             </section>
             <section>
               <div className="flex items-center justify-between px-2 pb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7f8794]">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Explorer
                 </p>
-                {workspace && <FolderOpen size={14} className="text-[#737b88]" />}
+                {workspace && <FolderOpen size={14} className="text-muted-foreground" />}
               </div>
               {!workspace && (
-                <p className="px-2 py-2 text-xs text-[#7f8794]">
+                <p className="px-2 py-2 text-xs text-muted-foreground">
                   Select a workspace to browse its files.
                 </p>
               )}
-              {filesLoading && <p className="px-2 py-2 text-xs text-[#7f8794]">Loading files…</p>}
+              {filesLoading && (
+                <div role="status" aria-label="Loading project files" className="space-y-2 px-2 py-2">
+                  <Skeleton className="h-4 w-4/5" />
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              )}
               {filesError && (
-                <p role="alert" className="px-2 py-2 text-xs text-rose-300">
+                <p role="alert" className="px-2 py-2 text-xs text-destructive">
                   Could not load files.
                 </p>
               )}
+              {workspace && !filesLoading && !filesError && !files.length && (
+                <p className="px-2 py-2 text-xs text-muted-foreground">No files found in this folder.</p>
+              )}
+
               {files.slice(0, 40).map((entry) => (
                 <div
                   key={entry}
                   title={entry}
-                  className="flex h-7 items-center gap-2 px-2.5 text-xs text-[#aab1bc]"
+                  className="flex h-8 items-center gap-2 px-3 text-xs text-sidebar-foreground"
                 >
                   {entry.endsWith("/") ? (
-                    <Folder size={13} className="shrink-0 text-[#8a94a3]" />
+                    <Folder size={13} className="shrink-0 text-muted-foreground" />
                   ) : (
-                    <FileCode2 size={13} className="shrink-0 text-[#77808d]" />
+                    <FileCode2 size={13} className="shrink-0 text-muted-foreground" />
                   )}
                   <span className="truncate">{entry.replace(/\/$/, "")}</span>
                 </div>
               ))}
             </section>
             <section>
-              <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7f8794]">
+              <p className="px-2 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Chats
               </p>
               {workspace ? (
@@ -218,24 +246,29 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
                       key={chat.sessionId}
                       variant="ghost"
                       onClick={() => selectChat(chat.sessionId)}
-                      className={`h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-left text-[13px] ${chat.sessionId === activeSessionId ? "bg-[#20242c] text-white" : "text-[#aeb5bf] hover:bg-[#1b1f26] hover:text-white"}`}
+                      className={`min-h-11 w-full justify-start gap-3 rounded-lg px-3 text-left text-sm ${chat.sessionId === activeSessionId ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
                     >
-                      <Bot size={14} className="shrink-0 text-emerald-300" />
+                      <Bot size={14} className="shrink-0 text-muted-foreground" />
                       <span className="truncate">{chat.title}</span>
                     </Button>
                   ))
               ) : (
-                <p className="px-2 py-2 text-xs text-[#7f8794]">
+                <p className="px-2 py-2 text-xs text-muted-foreground">
                   Select a workspace to start a chat.
+                </p>
+              )}
+              {workspace && !visibleChats.length && (
+                <p className="px-2 py-2 text-xs text-muted-foreground">
+                  {chats.some((chat) => chat.workspaceId === workspace.id) ? "No chats match your filter." : "No chats yet. Start a new chat above."}
                 </p>
               )}
             </section>
           </div>
         </ScrollArea>
-        <div className="border-t border-[#252830] p-3">
+        <div className="border-t border-sidebar-border p-3">
           <Button
             variant="ghost"
-            className="h-9 w-full justify-start gap-2.5 px-2 text-xs text-[#9198a4]"
+            className="min-h-11 w-full justify-start gap-3 px-2 text-sm text-muted-foreground"
             onClick={() => setDialogOpen(true)}
           >
             <Plus size={14} />
@@ -243,7 +276,7 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
           </Button>
           <Button
             variant="ghost"
-            className="mt-1 h-9 w-full justify-start gap-2.5 px-2 text-xs text-[#9198a4] hover:text-white"
+            className="mt-1 min-h-11 w-full justify-start gap-3 px-2 text-sm text-muted-foreground hover:text-foreground"
             onClick={() => void signOut()}
           >
             <LogOut size={14} />
@@ -276,10 +309,14 @@ export default function AgentSidebar({ mobile = false }: { mobile?: boolean }) {
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={connectWorkspace} disabled={!pathInput.trim() || workspaceLoading}>
+            <Button
+              onClick={connectWorkspace}
+              disabled={!pathInput.trim() || workspaceLoading}
+              className="min-h-11"
+            >
               {workspaceLoading ? "Connecting…" : "Connect"}
             </Button>
           </DialogFooter>

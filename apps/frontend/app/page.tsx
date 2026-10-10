@@ -1,183 +1,125 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUp,
-  ArrowUpRight,
-  ChevronDown,
-  Image as ImageIcon,
-  LayoutTemplate,
-  MessageCircle,
-  Palette,
-  WandSparkles,
-} from "lucide-react";
+import { ArrowRight, ArrowUp, Check, FileCode2, GitPullRequest, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import heroImage from "../assets/heroImage.png";
 import Navbar from "@/components/common/Navbar";
 
-const ACCENT = "#2F6F5E";
+const features = [
+  {
+    icon: FileCode2,
+    title: "Understand a codebase",
+    text: "Ask questions about your project and inspect relevant files in one place.",
+  },
+  {
+    icon: GitPullRequest,
+    title: "Review every change",
+    text: "Proposed edits stay visible as a diff until you choose what to apply.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Keep control",
+    text: "Your workspace stays yours. Changes are staged for your review first.",
+  },
+];
 
 function PromptBox() {
   const [prompt, setPrompt] = useState("");
   const [sent, setSent] = useState(false);
 
   return (
-    <div
-      id="start"
-      className="mx-auto mt-10 max-w-xl rounded-xl border border-[#E4E2DB] bg-[#FAFAF7] p-3 text-left shadow-sm"
-    >
+    <div id="start" className="rounded-lg border bg-card p-4 text-card-foreground">
+      <label htmlFor="sample-prompt" className="text-sm font-medium">
+        Try a sample request
+      </label>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Describe a change to preview a request.
+      </p>
       <Textarea
-        aria-label="Describe the change you want to make"
+        id="sample-prompt"
+        aria-label="Describe a change you want to make"
         value={prompt}
         onChange={(event) => {
           setPrompt(event.target.value);
           setSent(false);
         }}
-        placeholder="Describe the change you want to make in your project..."
-        className="min-h-20 w-full resize-none border-0 bg-transparent px-3 pt-2 text-base text-[#121417] placeholder:text-[#6E7278] focus-visible:ring-0"
+        placeholder="Explain how authentication works"
+        className="mt-4 min-h-24 resize-y border-0 bg-muted/60 px-3 py-3 shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
       />
-      <div className="flex items-center justify-between px-2 pb-1">
-        <Button
-          variant="ghost"
-          className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-[#6E7278] hover:bg-[#F0EEE7] hover:text-[#121417]"
-        >
-          <LayoutTemplate size={16} /> Web Design <ChevronDown size={14} />
-        </Button>
-        <Button
-          aria-label="Submit prompt"
-          onClick={() => setSent(true)}
-          variant="outline"
-          size="icon"
-          className="grid size-10 place-items-center rounded-md border-[#121417] text-[#121417] hover:bg-[#121417] hover:text-[#FAFAF7]"
-        >
-          <ArrowUp size={18} />
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">Connect a project to send requests.</p>
+        <Button variant="outline" size="icon" className="min-h-11 min-w-11" aria-label="Submit sample request" onClick={() => setSent(true)}>
+          <ArrowUp aria-hidden="true" />
         </Button>
       </div>
       {sent && (
-        <p className="px-3 pb-2 font-mono text-sm" style={{ color: ACCENT }}>
-          Request received — applying to your workspace.
+        <p role="status" className="mt-3 flex items-center gap-2 text-sm text-primary">
+          <Check size={16} aria-hidden="true" /> Sample request noted.
         </p>
       )}
     </div>
   );
 }
 
-const features = [
-  {
-    icon: WandSparkles,
-    title: "From prompt to working code",
-    text: "Describe the modification you need, and the AI applies it directly to your local codebase.",
-  },
-  {
-    icon: MessageCircle,
-    title: "Edit your project through chat",
-    text: "Ask to add a feature, fix a bug, refactor a component, or update configuration.",
-  },
-  {
-    icon: Palette,
-    title: "Connect any LLM API",
-    text: "Use Claude, ChatGPT, Gemini, OpenRouter, Ollama, or your own local model.",
-  },
-  {
-    icon: ImageIcon,
-    title: "Works with your local workspace",
-    text: "Operates directly in your project directory, reading and writing files securely.",
-  },
-];
-
-function FeatureSection() {
-  return (
-    <section id="how-it-works" className="bg-[#FAFAF7] px-5 py-24 text-[#121417] sm:px-8">
-      <div className="mx-auto max-w-3xl">
-        <h2 className="max-w-lg font-mono text-3xl leading-tight sm:text-4xl">
-          You don&apos;t need to switch contexts to change your project.
-        </h2>
-        <div className="mt-14 border-t border-[#E4E2DB]">
-          {features.map(({ icon: Icon, title, text }) => (
-            <article key={title} className="flex gap-6 border-b border-[#E4E2DB] py-8">
-              <Icon className="mt-1 shrink-0 text-[#121417]" size={20} strokeWidth={1.5} />
-              <div>
-                <h3 className="font-mono text-base">{title}</h3>
-                <p className="mt-2 max-w-sm text-[15px] leading-7 text-[#6E7278]">{text}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function Page() {
-  const [imageLoaded, setImageLoaded] = useState(false);
-
-  useEffect(() => {
-    const img = new Image();
-    img.src = heroImage.src;
-    img.onload = () => setImageLoaded(true);
-    img.onerror = () => setImageLoaded(true);
-  }, []);
-
   return (
-    <main id="top" className="overflow-hidden bg-[#FAFAF7]">
-      <section
-        className="relative min-h-[900px] bg-cover bg-center px-5 pb-20 pt-36 text-[#121417] sm:px-8"
-        style={{
-          backgroundImage: imageLoaded ? `url(${heroImage.src})` : "none",
-          backgroundColor: "#FAFAF7",
-        }}
-      >
-        <Navbar />
-        <div className="relative z-10 mx-auto max-w-4xl text-center mt-30">
-          <div className="mx-auto max-w-2xl rounded-2xl bg-transparent px-8 py-10 sm:px-12">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-md border border-[#E4E2DB] bg-white px-4 py-2 font-mono text-sm text-[#6E7278]">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ACCENT }} />
-              local ai development harness
-            </div>
-            <h1 className="font-mono text-6xl tracking-tight sm:text-8xl">Dino</h1>
-            <p className="mx-auto mt-7 max-w-2xl text-lg leading-8 text-black/80 sm:text-xl">
-              Connect your local project to your favorite LLM.
-              <br className="hidden sm:block" /> Describe the change, and watch it happen in your
-              workspace.
-            </p>
+    <main id="top" className="min-h-screen bg-background text-foreground">
+      <Navbar />
+      <section className="mx-auto grid w-full min-w-0 grid-cols-1 max-w-6xl items-center gap-8 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+        <div className="min-w-0 max-w-xl">
+          <p className="mb-4 text-sm font-medium text-muted-foreground">A focused workspace for your code</p>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight sm:text-5xl">
+            Understand your code. Improve it with care.
+          </h1>
+          <p className="mt-5 max-w-lg text-base leading-7 text-muted-foreground">
+            Ask about your code, explore a bug, or plan an improvement. Review every proposed edit
+            before it reaches your files.
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button asChild size="lg" className="min-h-11">
+              <Link href="/login">
+                Open your workspace <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="min-h-11">
+              <Link href="#how-it-works">See how it works</Link>
+            </Button>
           </div>
+          <p className="mt-5 text-sm text-muted-foreground">Every file change waits for your approval.</p>
+        </div>
+        <div className="min-w-0 w-full max-w-xl lg:justify-self-end">
           <PromptBox />
+          <p className="mt-3 px-1 text-xs text-muted-foreground">
+            Connect a project to send your request.
+          </p>
         </div>
       </section>
-
-      <section id="showcase" className="bg-[#FAFAF7] px-5 py-10 text-center text-[#121417] sm:px-8">
-        <h2 className="mx-auto mt-4 max-w-3xl font-mono text-4xl leading-tight sm:text-5xl">
-          Your local AI copilot.
-        </h2>
-        <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-[#6E7278]">
-          Connect your workspace, choose your LLM provider, and let the AI make changes based on
-          your prompts — all without leaving your IDE.
-        </p>
-      </section>
-
-      <FeatureSection />
-
-      <section id="pricing" className="bg-[#121417] px-5 py-24 text-center text-white sm:px-8">
-        <h2 className="font-mono text-4xl sm:text-5xl">Start with your local setup.</h2>
-        <p className="mx-auto mt-5 max-w-md leading-7 text-white/60">
-          No cloud dependencies. No complex configuration. Just connect your project and start
-          prompting.
-        </p>
-        <Button
-          asChild
-          variant="ghost"
-          className="mt-8 inline-flex items-center gap-2 rounded-md bg-white px-6 py-3 font-medium text-[#121417] hover:bg-white/90"
-        >
-          <Link href="#start">
-            Get started <ArrowUpRight size={16} />
-          </Link>
-        </Button>
-        <footer className="mx-auto mt-24 flex max-w-6xl flex-col justify-between gap-4 border-t border-white/15 pt-6 text-sm text-white/40 sm:flex-row">
-          <span className="font-mono text-white/80">dino</span>
-          <span>© 2026 Dino. Built for local AI development.</span>
-        </footer>
+      <section id="how-it-works" className="border-t bg-muted/30">
+        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium text-muted-foreground">How Dino works</p>
+            <h2 className="mt-3 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+              A clear path from question to reviewed change.
+            </h2>
+          </div>
+          <div className="mt-10 grid gap-0 border-y md:grid-cols-3 md:divide-x">
+            {features.map(({ icon: Icon, title, text }) => (
+              <article key={title} className="flex gap-4 border-b py-6 md:border-b-0 md:px-6 md:first:pl-0 md:last:pr-0">
+                <Icon className="mt-0.5 shrink-0 text-muted-foreground" size={20} strokeWidth={1.75} aria-hidden="true" />
+                <div>
+                  <h3 className="text-base font-medium">{title}</h3>
+                  <p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">{text}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+          <footer className="mt-8 flex flex-col justify-between gap-3 text-sm text-muted-foreground sm:flex-row">
+            <span className="font-medium text-foreground">Dino</span>
+            <span>AI workspace assistant</span>
+          </footer>
+        </div>
       </section>
     </main>
   );

@@ -96,3 +96,13 @@ Use `pnpm --filter @ai-agent/backend prisma:studio` to inspect the database.
 - Multi-file context search instead of relying on the model to ask for
   files by name
 - Sandboxed shell command execution as an additional tool
+
+## Run with Docker
+
+1. Copy `apps/backend/.env.example` to `apps/backend/.env` and set the API and Google OAuth credentials.
+2. In the Google OAuth client, use `http://localhost:4000/auth/google/callback` as the authorized redirect URI.
+3. Start the complete stack from the repository root:
+   ```bash
+   docker compose up --build
+   ```
+4. Open `http://localhost:3000`. The backend applies database migrations when it starts. PostgreSQL data is stored in the `postgres_data` volume.

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { Controller, Get, Logger, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 
 type HttpRequest = {
@@ -15,6 +15,8 @@ const production = () => process.env.NODE_ENV === "production";
 
 @Controller("auth")
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(private readonly authService: AuthService) {}
 
   @Get("google")
@@ -37,6 +39,7 @@ export class AuthController {
   @Get("google/callback")
   async finishGoogleSignIn(@Req() request: HttpRequest, @Res() response: HttpResponse) {
     if (typeof request.query.error === "string") {
+      this.logger.warn(`Google sign-in was declined or rejected: ${request.query.error}`);
       return response.redirect(
         `${this.authService.frontendOrigin}/login?error=google_signin_failed`,
       );
@@ -54,7 +57,12 @@ export class AuthController {
         `${this.authService.oauthCookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`,
       ]);
       return response.redirect(`${this.authService.frontendOrigin}/workspace`);
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Google sign-in failed (code: ${Boolean(code)}, state: ${Boolean(state)}, oauth cookie: ${Boolean(oauth)}): ${message}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       return response.redirect(
         `${this.authService.frontendOrigin}/login?error=google_signin_failed`,
       );
